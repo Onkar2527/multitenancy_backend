@@ -4,37 +4,59 @@ const db = require('../utilities/dbModule');
 // GET PASSWORD POLICY (MASTER DB - BANK SPECIFIC)
 exports.get = async (req, res) => {
     try {
-        // 🔐 If user is not logged in (forced reset flow), get BANK_ID from query parameters
-        const BANK_ID = req.user?.BANK_ID || req.query.BANK_ID;
+        // If user is logged in use JWT BANK_ID, else use BANK_ID query param or resolve from USER_NAME
+        let BANK_ID = req.user?.BANK_ID || req.query.BANK_ID;
+        if (BANK_ID === 'undefined' || BANK_ID === 'null') {
+            BANK_ID = '';
+        }
+        const userName = typeof req.query.USER_NAME === 'string' ? req.query.USER_NAME.trim() : '';
 
-        if (!BANK_ID) {
-            return res.status(401).send({
-                code: 401,
-                message: 'Bank identification missing'
-            });
+        if (!BANK_ID && userName) {
+            const userRows = await db.executeMasterQuery(
+                `SELECT BANK_ID FROM user_master WHERE BINARY USER_NAME = ? LIMIT 1`,
+                [userName]
+            );
+            if (userRows && userRows.length > 0 && userRows[0].BANK_ID) {
+                BANK_ID = userRows[0].BANK_ID;
+            }
         }
 
-        const query = `
-            SELECT *
-            FROM password_policy
-            WHERE IS_ACTIVE = 1 AND BANK_ID = ?
-            ORDER BY UPDATE_DATE DESC
-            LIMIT 1
-        `;
-
-        const result = await db.executeMasterQuery(query, [BANK_ID]);
+        const result = BANK_ID
+            ? await db.executeMasterQuery(
+                `SELECT * FROM password_policy WHERE IS_ACTIVE = 1 AND BANK_ID = ? ORDER BY UPDATE_DATE DESC LIMIT 1`,
+                [BANK_ID]
+            )
+            : await db.executeMasterQuery(
+                `SELECT * FROM password_policy WHERE IS_ACTIVE = 1 ORDER BY UPDATE_DATE DESC LIMIT 1`,
+                []
+            );
 
         if (result && result.length > 0) {
             return res.send({
                 code: 200,
                 data: result[0]
             });
-        } else {
-            return res.status(404).send({
-                code: 404,
-                message: 'Password policy not found'
+        }
+
+        // Return default policy if no active row exists yet when unauthenticated
+        if (!BANK_ID) {
+            return res.send({
+                code: 200,
+                data: {
+                    FR_SMALL_LETTERS: 1,
+                    FR_CAPITAL_LETTERS: 1,
+                    FR_NUMBERS: 1,
+                    FR_SYMBOLS: 1,
+                    PASSWORD_LENGTH: 8,
+                    FR_PASSWORD_RESET: 90
+                }
             });
         }
+
+        return res.status(404).send({
+            code: 404,
+            message: 'Password policy not found'
+        });
 
     } catch (error) {
         console.error('❌ PASSWORD POLICY GET ERROR:', error);

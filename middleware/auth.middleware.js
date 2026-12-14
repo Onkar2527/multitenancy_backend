@@ -17,13 +17,21 @@ module.exports = (req, res, next) => {
         '/user/resetPassword'  // Allow resetting password without token during forced reset flow
     ];
 
-    // 🔓 Open APIs
+    const authHeader = req.headers['authorization'];
+
+    // 🔓 Open APIs (attach req.user if a valid token was sent, otherwise allow through)
     if (openApis.some(p => req.path.startsWith(p))) {
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+            try {
+                req.user = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
+            } catch (e) {
+                // Ignore invalid/expired tokens on open endpoints
+            }
+        }
         console.log('🟢 [AUTH] Open API – skipping auth');
         return next();
     }
 
-    const authHeader = req.headers['authorization'];
     if (!authHeader) {
         return res.status(401).send({
             code: 401,

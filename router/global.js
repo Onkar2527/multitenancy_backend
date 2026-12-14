@@ -120,7 +120,8 @@ router
     // guardian
     .use('/api/guardianInfo', require('./guardianInformation'))
     .use('/api/guardianDocument', require('./guardianDocument'))
-    .use('/api/bank', require('./bank'));
+    .use('/api/bank', require('./bank'))
+    .use('/api/addressMaster', require('./addressMaster'));
 
 module.exports = router;
 
