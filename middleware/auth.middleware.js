@@ -5,7 +5,7 @@ const {
     getBankConfig
 } = require('../utilities/dbConfig');
 
-module.exports = (req, res, next) => {
+module.exports = async (req, res, next) => {
 
     console.log('🔵 [AUTH] Middleware HIT');
     console.log('➡️ Path:', req.path);
@@ -65,7 +65,7 @@ module.exports = (req, res, next) => {
         }
 
         // ⚙️ CBS API CONFIG
-        const bankConfig = getBankConfig(decoded.BANK_ID);
+        const bankConfig = await getBankConfig(decoded.BANK_ID);
         if (bankConfig) {
             req.cbsApiHost = bankConfig.cbsApiHost;
             req.cbsApiPort = bankConfig.cbsApiPort;
